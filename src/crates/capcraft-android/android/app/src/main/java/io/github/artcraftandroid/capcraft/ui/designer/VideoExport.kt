@@ -105,7 +105,7 @@ class VideoExporter(context: Context, private val store: DesignStore) {
             MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos.firstOrNull { info ->
                 info.isEncoder &&
                     info.supportedTypes.any { it.equals(MIME, ignoreCase = true) } &&
-                    runCatching { info.getCapabilitiesForType(MIME).videoCapabilities.isSizeSupported(w, h) }.getOrDefault(false)
+                    runCatching { info.getCapabilitiesForType(MIME).videoCapabilities?.isSizeSupported(w, h) == true }.getOrDefault(false)
             }?.name
     }
 
