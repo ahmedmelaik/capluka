@@ -3,10 +3,10 @@
 محرر فيديو لأندرويد مبني على CapCraft، ومعاه محرر تصاميم صور (نص عربي، صور، أشكال، حركة، تصدير فيديو وPDF، فلاتر Lightroom و LUT).
 
 ## تحميل الـ APK
-كل مرة يتعمل push على `main`، GitHub بيبني الـ APK لوحده:
-1. افتح تبويب **Actions** في الريبو ← **Build APK**.
-2. اختار آخر تشغيل عليه ✓ أخضر.
-3. نزّل **capluka-apk** من أسفل الصفحة (ملف zip جواه الـ APK).
+كل مرة يتعمل push على `main`، GitHub بيبني الـ APK لوحده ويحطه في **Releases ← latest**:
+[capluka-latest.apk](../../releases/download/latest/capluka-latest.apk)
+
+أو من **Actions** ← **Build APK** ← آخر تشغيل ✓ ← **capluka-apk** أسفل الصفحة.
 
 أول بناء بياخد وقت أطول (حوالي ساعة) عشان FFmpeg بيتبني من المصدر، وبعد كده بيتحفظ وبيبقى أسرع.
 تقدر كمان تشغّله يدويًا: Actions ← Build APK ← Run workflow.

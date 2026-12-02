@@ -1,6 +1,6 @@
 # Builds the APK on every push to main (and from Actions › Build APK › Run workflow), for 64-bit ARM
 # phones, signed with the debug key so it installs without any secrets set up. The APK is the run's
-# artifact: open the run on GitHub and download "capluka-apk" at the bottom of its page.
+# artifact ("capluka-apk" at the bottom of the run's page) and the "latest" release's download.
 #
 # The engine's native libraries come as in release.yml: FFmpeg built from source (cached after the
 # first run, which takes the longest) and the sherpa-onnx runtime fetched.
@@ -12,7 +12,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # to put the APK on the "latest" release, a direct download link that opens on a phone
+  contents: write
 
 concurrency:
   group: build-apk-${{ github.ref }}
@@ -90,3 +91,14 @@ jobs:
           name: capluka-apk
           path: dist/*.apk
           if-no-files-found: error
+
+      - name: Latest release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cp dist/*.apk dist/capluka-latest.apk
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest dist/capluka-latest.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Capluka — آخر بناء" \
+            --notes "آخر APK اتبنى من \`main\` (${GITHUB_SHA::7}). موقّع بمفتاح debug."
