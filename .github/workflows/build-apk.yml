@@ -86,11 +86,14 @@ jobs:
           mkdir -p "$GITHUB_WORKSPACE/dist"
           cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/dist/capluka-${GITHUB_SHA::7}.apk"
 
+      # the release below is the download that matters; a full artifact quota must not stop it
       - uses: actions/upload-artifact@v7
+        continue-on-error: true
         with:
           name: capluka-apk
           path: dist/*.apk
           if-no-files-found: error
+          retention-days: 3
 
       - name: Latest release
         env:
