@@ -299,8 +299,15 @@ class VideoExporter(context: Context, private val store: DesignStore) {
         }
     }
 
+    private fun publish(file: File, name: String): Uri = VideoOut.publish(app, file, name)
+
+    private fun fillYuv(image: Image, argb: IntArray, w: Int, h: Int) = VideoOut.fillYuv(image, argb, w, h)
+}
+
+/** Shared by every exporter: ARGB frames into the encoder, finished files into the gallery. */
+internal object VideoOut {
     /** Copies the finished file into the gallery. */
-    private fun publish(file: File, name: String): Uri {
+    fun publish(app: Context, file: File, name: String): Uri {
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
         val safe = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(40)
         val values = ContentValues().apply {
@@ -326,7 +333,7 @@ class VideoExporter(context: Context, private val store: DesignStore) {
     }
 
     /** ARGB pixels into the encoder's YUV 4:2:0 image (BT.601, video range), whatever its layout. */
-    private fun fillYuv(image: Image, argb: IntArray, w: Int, h: Int) {
+    fun fillYuv(image: Image, argb: IntArray, w: Int, h: Int) {
         val planes = image.planes
         val yBuf = planes[0].buffer
         val yRow = planes[0].rowStride
