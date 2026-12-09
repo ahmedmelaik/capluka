@@ -55,18 +55,22 @@ class PvMusic(val uri: Uri, val name: String)
 /** Everything the user chose; the video is drawn from this alone. */
 data class PvProject(
     val photos: List<PvPhoto>,
+    val style: PvStyle = PvStyles.Memories,
     val ratio: PvRatio = PvRatio.Wide,
     val title: String = "ذكرياتنا",
     val subtitle: String = "أجمل اللحظات",
     val endTitle: String = "ذكريات لا تُنسى",
-    /** One caption a scene, in scene order; missing ones fall back to [PhotoVideo.defaultCaption]. */
+    /** One caption a scene, in scene order; missing ones fall back to the style's. */
     val captions: List<String> = emptyList(),
-    val font: String = "ruqaa",
+    /** The titles' and captions' font; empty for the style's own. */
+    val font: String = "",
     val music: PvMusic? = null,
 ) {
-    val scenes: List<List<Int>> by lazy { PhotoVideo.plan(photos.map { it.aspect }, ratio) }
+    val scenes: List<List<Int>> by lazy { PhotoVideo.plan(photos.map { it.aspect }, ratio, style.maxGroup) }
 
-    fun caption(scene: Int): String = captions.getOrNull(scene) ?: PhotoVideo.defaultCaption(scene)
+    val fontId: String get() = font.ifEmpty { style.font }
+
+    fun caption(scene: Int): String = captions.getOrNull(scene) ?: style.caption(scene)
 }
 
 object PhotoVideo {
@@ -75,22 +79,16 @@ object PhotoVideo {
     const val TRANS = 0.8f
     const val MAX_PHOTOS = 60
 
-    val CAPTIONS = listOf(
-        "ذكريات جميلة", "للأبد", "لحظات لا تُنسى", "أصدقاء العمر", "أحلام كبيرة", "حب حقيقي",
-        "حياة ملوّنة", "ابتسم دائمًا", "رحلة العمر", "معًا", "أيام لا تُنسى", "قلب واحد",
-    )
-
-    fun defaultCaption(scene: Int) = CAPTIONS[scene % CAPTIONS.size]
-
     /** Seconds a scene with [count] prints stays on screen (without the move to the next). */
     fun hold(count: Int) = 3.0f + 0.6f * count
 
     /**
      * Groups the photos into scenes, in order. A photo whose shape runs across the frame's (a
      * portrait photo in a wide video) shares its scene with the ones after it of the same shape,
-     * two at a time and now and then three; any other photo gets a scene to itself.
+     * two at a time and now and then three (never more than [maxGroup]); any other photo gets a
+     * scene to itself.
      */
-    fun plan(aspects: List<Float>, ratio: PvRatio): List<List<Int>> {
+    fun plan(aspects: List<Float>, ratio: PvRatio, maxGroup: Int = 3): List<List<Int>> {
         fun groups(a: Float) = when (ratio) {
             PvRatio.Wide, PvRatio.Square -> a < 0.92f
             PvRatio.Tall -> a > 1.08f
@@ -98,7 +96,7 @@ object PhotoVideo {
         val out = ArrayList<List<Int>>()
         var i = 0
         while (i < aspects.size) {
-            val run = (i until aspects.size).takeWhile { groups(aspects[it]) }.size
+            val run = min(maxGroup, (i until aspects.size).takeWhile { groups(aspects[it]) }.size)
             val take = when {
                 run >= 3 && out.size % 3 == 2 -> 3
                 run >= 2 -> 2
@@ -202,8 +200,8 @@ class PvAssets(private val context: Context, private val project: PvProject, out
         b.setPixels(px, 0, 160, 0, 0, 160, 160)
     }
 
-    val captionFace: Typeface = Fonts.typeface(context, project.font, false)
-    val titleFace: Typeface = Fonts.typeface(context, project.font, true)
+    val captionFace: Typeface = Fonts.typeface(context, project.fontId, project.style.captionBold)
+    val titleFace: Typeface = Fonts.typeface(context, project.fontId, project.style.titleBold)
     val bodyFace: Typeface = Fonts.typeface(context, "tajawal", false)
 
     /** The sharp photo [i]. */
@@ -219,10 +217,11 @@ class PvAssets(private val context: Context, private val project: PvProject, out
         val pad = 26f
         val b = Bitmap.createBitmap((cw + pad * 2).roundToInt(), (ch + pad * 2).roundToInt(), Bitmap.Config.ARGB_8888)
         val c = Canvas(b)
-        c.drawRect(pad, pad, pad + cw, pad + ch, Paint().apply { color = PvRenderer.PAPER })
-        val border = min(cw, ch) * 0.06f
+        val style = project.style
+        val border = if (style.border > 0f) min(cw, ch) * max(0.035f, style.border * 1.4f) else 0f
+        if (border > 0f) c.drawRect(pad, pad, pad + cw, pad + ch, Paint().apply { color = style.paper })
         c.drawBitmap(thumb, null, RectF(pad + border, pad + border, pad + cw - border, pad + ch - border), Paint(Paint.FILTER_BITMAP_FLAG))
-        boxBlur(b, 3, 3)
+        boxBlur(b, style.tableBlur, style.tableBlurPasses)
         return b
     }
 
@@ -277,11 +276,11 @@ class PvAssets(private val context: Context, private val project: PvProject, out
 /** Draws the video's frame at any time onto a canvas of the output size. */
 class PvRenderer(private val project: PvProject, private val assets: PvAssets, private val w: Int, private val h: Int) {
     companion object {
-        val PAPER = Color.rgb(0xEF, 0xE9, 0xDD)
-        private const val BG_DEPTH = 0.6f
         private const val FG_DEPTH = 1.6f
     }
 
+    private val style = project.style
+    private val bgDepth = style.tableDepth
     val timeline = PvTimeline(project.scenes)
     private val scenes = project.scenes
     private val n = project.photos.size
@@ -293,11 +292,12 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
     private val bitmapPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val photoPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG).apply {
         // a little faded and warm, like old prints
-        val m = ColorMatrix().apply { setSaturation(0.86f) }
+        val m = ColorMatrix().apply { setSaturation(project.style.saturation) }
+        val tn = project.style.tone
         m.postConcat(ColorMatrix(floatArrayOf(
-            0.96f, 0f, 0f, 0f, 14f,
-            0f, 0.93f, 0f, 0f, 10f,
-            0f, 0f, 0.86f, 0f, 8f,
+            tn[0], 0f, 0f, 0f, tn[3],
+            0f, tn[1], 0f, 0f, tn[4],
+            0f, 0f, tn[2], 0f, tn[5],
             0f, 0f, 0f, 1f, 0f,
         )))
         colorFilter = ColorMatrixColorFilter(m)
@@ -308,14 +308,14 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
     private val vignette = Paint().apply {
         shader = RadialGradient(
             w / 2f, h / 2f, sqrt((w * w + h * h).toFloat()) * 0.62f,
-            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(150, 10, 6, 2)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
+            intArrayOf(Color.TRANSPARENT, Color.TRANSPARENT, Color.argb(project.style.vignette, 10, 6, 2)), floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
         )
     }
-    private val warm = Paint().apply { color = Color.argb(26, 255, 170, 90); blendMode = BlendMode.OVERLAY }
+    private val warm = Paint().apply { color = project.style.warm; blendMode = BlendMode.OVERLAY }
     private var scratch: Bitmap? = null
 
     private fun sceneX(k: Int) = k * spacing
-    private fun sceneY(k: Int) = floatArrayOf(0f, 0.05f, -0.04f, 0.03f)[((k % 4) + 4) % 4] * h
+    private fun sceneY(k: Int) = floatArrayOf(0f, 0.05f, -0.04f, 0.03f)[((k % 4) + 4) % 4] * h * style.camRise
 
     private class Cam(val x: Float, val y: Float, val scale: Float, val rot: Float, val moving: Boolean, val flash: Float)
 
@@ -328,7 +328,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
             val q = PhotoVideo.clamp01((t - (tl.arrive[0] - PhotoVideo.TRANS)) / PhotoVideo.TRANS)
             val e = PhotoVideo.easeInOut(q)
             val s = sin(PI.toFloat() * q)
-            return Cam(lerp(sceneX(-1), sceneX(0) - drift, e), lerp(0f, sceneY(0), e), 1f - 0.08f * s, 2f * s, q in 0.02f..0.98f, s * s * s * s)
+            return Cam(lerp(sceneX(-1), sceneX(0) - drift, e), lerp(0f, sceneY(0), e), 1f - 0.08f * s, 2f * s, q in 0.02f..0.98f, if (style.flashEvery > 0) s * s * s * s else 0f)
         }
         for (k in 0..last) {
             if (t <= tl.leave[k]) {
@@ -346,7 +346,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
                     lerp(1.04f, 1f, e) - 0.08f * s,
                     2.5f * s * sign,
                     true,
-                    if (k % 2 == 1) s * s * s * s else 0f,
+                    if (style.flashEvery == 1 || (style.flashEvery == 2 && k % 2 == 1)) s * s * s * s else 0f,
                 )
             }
         }
@@ -379,14 +379,14 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
     /** The camera's view at [t]: the table, the prints, the title and the end. */
     private fun drawScene(canvas: Canvas, t: Float) {
         val c = cam(t)
-        canvas.drawColor(Color.rgb(0x2A, 0x25, 0x21))
+        canvas.drawColor(style.tableBase)
         val tl = timeline
         val introOut = scenes.isEmpty() || t >= tl.arrive[0] - PhotoVideo.TRANS
         if (introOut && n > 0) {
             drawTable(canvas, c)
             val center = ((c.x / spacing).roundToInt()).coerceIn(0, scenes.size - 1)
             for (k in max(0, center - 1)..min(scenes.size - 1, center + 1)) drawPrints(canvas, c, k, t)
-            drawNear(canvas, c, center)
+            if (style.near) drawNear(canvas, c, center)
         }
         if (scenes.isEmpty() || t < tl.arrive[0]) drawTitle(canvas, t, c)
         if (scenes.isNotEmpty() && t > tl.leave[scenes.size - 1]) drawEnd(canvas, t - tl.leave[scenes.size - 1])
@@ -404,26 +404,29 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
     /** The table far behind, covered with blurred prints of the photos, darkened. */
     private fun drawTable(canvas: Canvas, c: Cam) {
         val save = canvas.save()
-        enter(canvas, c, BG_DEPTH)
-        val cell = if (wide) w * 0.27f else w * 0.5f
-        val rows = if (wide) 3 else 5
-        val rowGap = h * (if (wide) 0.36f else 0.24f)
-        val cx = c.x * BG_DEPTH
-        val reach = w * 0.9f / (1f + (c.scale - 1f) * BG_DEPTH)
+        enter(canvas, c, bgDepth)
+        // a tall frame gets about as many prints across its height as a wide one across its width
+        val cell = if (wide) w * style.tableCell else w * style.tableCell * 1.85f
+        val rows = if (wide) style.tableRows else (style.tableRows * 1.7f).roundToInt()
+        val rowGap = h * (if (wide) style.tableGap else style.tableGap * 0.62f)
+        val cx = c.x * bgDepth
+        val reach = w * 0.9f / (1f + (c.scale - 1f) * bgDepth)
+        // rows enough to cover the camera's rise and fall too
+        val extra = ((abs(c.y) * bgDepth) / rowGap).toInt() + 1
         val first = floor((cx - reach) / cell).toInt() - 1
         val lastCol = floor((cx + reach) / cell).toInt() + 1
         for (col in first..lastCol) {
-            for (row in 0 until rows) {
+            for (row in -extra until rows + extra) {
                 val r = Random(col * 7919L + row * 104729L + 17)
                 val idx = ((r.nextInt(1 shl 20) + col * 3 + row) % n + n) % n
                 val bx = col * cell + (r.nextFloat() - 0.5f) * cell * 0.5f
-                val by = c.y * BG_DEPTH + (row - (rows - 1) / 2f) * rowGap + (r.nextFloat() - 0.5f) * rowGap * 0.4f
-                val size = h * (if (wide) 0.5f else 0.3f) * (0.9f + r.nextFloat() * 0.3f)
-                drawBlurred(canvas, idx, bx, by, size, (r.nextFloat() - 0.5f) * 26f, 255)
+                val by = (row - (rows - 1) / 2f) * rowGap + (r.nextFloat() - 0.5f) * rowGap * 0.4f
+                val size = h * (if (wide) style.tableSize else style.tableSize * 0.6f) * (0.9f + r.nextFloat() * 0.3f)
+                drawBlurred(canvas, idx, bx, by, size, (r.nextFloat() - 0.5f) * style.tableLean, 255)
             }
         }
         canvas.restoreToCount(save)
-        fill.color = Color.argb(105, 12, 8, 4)
+        fill.color = style.tableVeil
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
     }
 
@@ -475,12 +478,14 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
         val fw = w.toFloat()
         val fh = h.toFloat()
         val square = abs(w - h) < min(w, h) * 0.2f
-        return when {
+        // the style's single print against the base one, for the square and tall frames
+        val k1 = style.singleW / 0.62f
+        val slots = when {
             wide && !square -> when (count) {
-                1 -> listOf(Slot(jit(0.02f * fw), jit(0.02f * fh), 0.62f * fw, 0.76f * fh, jit(2.5f)))
+                1 -> listOf(Slot(jit(0.02f * fw), jit(0.02f * fh), style.singleW * fw, style.singleH * fh, jit(2.5f)))
                 2 -> listOf(
-                    Slot(-0.185f * fw, -0.02f * fh + jit(0.02f * fh), 0.34f * fw, 0.74f * fh, -3f + jit(1.5f)),
-                    Slot(0.185f * fw, 0.03f * fh + jit(0.02f * fh), 0.34f * fw, 0.74f * fh, 3f + jit(1.5f)),
+                    Slot(-style.pairOffset * fw, -0.02f * fh + jit(0.02f * fh), style.pairW * fw, style.pairH * fh, -3f + jit(1.5f)),
+                    Slot(style.pairOffset * fw, 0.03f * fh + jit(0.02f * fh), style.pairW * fw, style.pairH * fh, 3f + jit(1.5f)),
                 )
                 else -> listOf(
                     Slot(-0.3f * fw, 0.04f * fh, 0.27f * fw, 0.62f * fh, -4f + jit(1f)),
@@ -489,7 +494,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
                 )
             }
             square -> when (count) {
-                1 -> listOf(Slot(0f, 0f, 0.76f * fw, 0.76f * fh, jit(2.5f)))
+                1 -> listOf(Slot(0f, 0f, min(0.92f, 0.76f * k1) * fw, min(0.92f, 0.76f * k1) * fh, jit(2.5f)))
                 2 -> listOf(
                     Slot(-0.23f * fw, -0.03f * fh, 0.44f * fw, 0.72f * fh, -3f),
                     Slot(0.23f * fw, 0.04f * fh, 0.44f * fw, 0.72f * fh, 3f),
@@ -501,7 +506,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
                 )
             }
             else -> when (count) {
-                1 -> listOf(Slot(jit(0.015f * fw), jit(0.02f * fh), 0.94f * fw, 0.64f * fh, jit(2.5f)))
+                1 -> listOf(Slot(jit(0.015f * fw), jit(0.02f * fh), min(0.96f, 0.94f * k1) * fw, min(0.8f, 0.64f * k1) * fh, jit(2.5f)))
                 2 -> listOf(
                     Slot(-0.06f * fw, -0.215f * fh, 0.8f * fw, 0.4f * fh, -2.5f),
                     Slot(0.06f * fw, 0.215f * fh, 0.8f * fw, 0.4f * fh, 2.5f),
@@ -513,6 +518,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
                 )
             }
         }
+        return slots.map { Slot(it.x, it.y, it.boxW, it.boxH, it.rot * style.lean) }
     }
 
     /** The sharp prints of scene [k], settling as the camera arrives, with the caption on the first. */
@@ -536,6 +542,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
                 1f + (1f - settle) * 0.07f,
                 if (j == 0) project.caption(k) else null,
                 captionAlpha,
+                if (k % 2 == 0) 1f else -1f,
             )
         }
         canvas.restoreToCount(save)
@@ -543,10 +550,10 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
 
     private fun drawPrint(
         canvas: Canvas, i: Int, x: Float, y: Float, boxW: Float, boxH: Float, rot: Float, scale: Float,
-        caption: String?, captionAlpha: Float,
+        caption: String?, captionAlpha: Float, captionSide: Float,
     ) {
         val a = project.photos[i].aspect.coerceIn(0.62f, 1.7f)
-        val border = min(boxW, boxH) * 0.04f
+        val border = min(boxW, boxH) * style.border
         val ph = min(boxH - 2 * border, (boxW - 2 * border) / a)
         val pw = ph * a
         val cw = pw + 2 * border
@@ -557,15 +564,17 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
         canvas.scale(scale, scale)
         // shadow, card, photo
         val m = min(cw, ch)
-        bitmapPaint.alpha = 165
+        bitmapPaint.alpha = style.shadowAlpha
         canvas.drawBitmap(
             assets.shadow, null,
             RectF(-cw / 2 - m * 0.16f + m * 0.025f, -ch / 2 - m * 0.16f + m * 0.045f, cw / 2 + m * 0.16f + m * 0.025f, ch / 2 + m * 0.16f + m * 0.045f),
             bitmapPaint,
         )
         bitmapPaint.alpha = 255
-        fill.color = PAPER
-        canvas.drawRoundRect(-cw / 2, -ch / 2, cw / 2, ch / 2, m * 0.006f, m * 0.006f, fill)
+        if (border > 0f) {
+            fill.color = style.paper
+            canvas.drawRoundRect(-cw / 2, -ch / 2, cw / 2, ch / 2, m * style.corner, m * style.corner, fill)
+        }
         val photo = assets.photo(i)
         canvas.drawBitmap(photo, cropFor(photo, a), RectF(-pw / 2, -ph / 2, pw / 2, ph / 2), photoPaint)
         fill.color = Color.argb(30, 0, 0, 0)
@@ -576,12 +585,25 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
 
         if (caption != null && caption.isNotBlank() && captionAlpha > 0f) {
             text.typeface = assets.captionFace
-            text.textSize = min(pw * 0.09f, ph * 0.11f)
+            val corner = style.captionPlace == PvCaptionPlace.Corner
+            text.textSize = min(pw * style.captionSize, ph * (if (corner) 0.085f else 0.11f))
+            val room = if (corner) 0.7f else 0.86f
             val width = text.measureText(caption)
-            if (width > pw * 0.86f) text.textSize *= pw * 0.86f / width
-            text.color = Color.argb((captionAlpha * 245).roundToInt(), 255, 250, 242)
+            if (width > pw * room) text.textSize *= pw * room / width
+            val cc = style.captionColor
+            text.color = Color.argb((captionAlpha * 245).roundToInt(), Color.red(cc), Color.green(cc), Color.blue(cc))
             text.setShadowLayer(text.textSize * 0.18f, 0f, text.textSize * 0.04f, Color.argb((captionAlpha * 150).roundToInt(), 0, 0, 0))
-            canvas.drawText(caption, 0f, ph / 2 - ph * 0.1f + (1f - captionAlpha) * ph * 0.03f, text)
+            val rise = (1f - captionAlpha) * ph * 0.03f
+            if (corner) {
+                // slides in from the photo's edge
+                val margin = pw * 0.06f
+                text.textAlign = if (captionSide > 0f) Paint.Align.RIGHT else Paint.Align.LEFT
+                val slide = (1f - PhotoVideo.easeOut(captionAlpha)) * pw * 0.04f * captionSide
+                canvas.drawText(caption, captionSide * (pw / 2 - margin) + slide, ph / 2 - ph * 0.08f, text)
+                text.textAlign = Paint.Align.CENTER
+            } else {
+                canvas.drawText(caption, 0f, ph / 2 - ph * 0.1f + rise, text)
+            }
             text.clearShadowLayer()
         }
         canvas.restoreToCount(save)
@@ -607,7 +629,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
         // it sits one scene before the first, so the first move slides it out
         val off = if (scenes.isEmpty()) 0f else (sceneX(-1) - c.x) * c.scale
         canvas.translate(off, 0f)
-        fill.shader = RadialGradient(w * 0.5f, h * 0.45f, max(w, h) * 0.75f, Color.rgb(0x55, 0x50, 0x4A), Color.rgb(0x16, 0x14, 0x12), Shader.TileMode.CLAMP)
+        fill.shader = RadialGradient(w * 0.5f, h * 0.45f, max(w, h) * 0.75f, style.introFrom, style.introTo, Shader.TileMode.CLAMP)
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
         fill.shader = null
         val r = Random(3)
@@ -625,8 +647,8 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
             text.typeface = assets.titleFace
             text.textSize = min(w, h) * 0.16f
             fitText(project.title, w * 0.86f)
-            text.color = Color.argb((ta * 255).roundToInt(), 0xF4, 0xED, 0xE1)
-            text.setShadowLayer(text.textSize * 0.12f, 0f, 0f, Color.argb((ta * 90).roundToInt(), 0, 0, 0))
+            text.color = withAlpha(style.titleColor, ta)
+            text.setShadowLayer(text.textSize * 0.12f, 0f, 0f, Color.argb((ta * 60).roundToInt(), 0, 0, 0))
             val s = 1.08f - 0.08f * PhotoVideo.easeOut(ta)
             val save2 = canvas.save()
             canvas.scale(s, s, w / 2f, h * 0.47f)
@@ -639,7 +661,7 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
             text.typeface = assets.bodyFace
             text.textSize = min(w, h) * 0.04f
             fitText(project.subtitle, w * 0.8f)
-            text.color = Color.argb((sa * 220).roundToInt(), 0xD8, 0xCF, 0xC2)
+            text.color = withAlpha(style.subtitleColor, sa * 0.86f)
             canvas.drawText(project.subtitle, w / 2f, h * 0.5f + min(w, h) * 0.12f + (1f - sa) * 10f * u, text)
         }
         canvas.restoreToCount(save)
@@ -648,17 +670,20 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
     /** The close: the table darkens behind the end title, then everything fades out. */
     private fun drawEnd(canvas: Canvas, o: Float) {
         val dark = PhotoVideo.clamp01((o - 0.3f) / 1.4f)
-        fill.color = Color.argb((dark * 205).roundToInt(), 18, 15, 12)
+        fill.color = withAlpha(style.endVeil, dark * Color.alpha(style.endVeil) / 255f)
         canvas.drawRect(0f, 0f, w.toFloat(), h.toFloat(), fill)
         val ta = PhotoVideo.clamp01((o - 0.9f) / 1f)
         if (ta > 0f && project.endTitle.isNotBlank()) {
             text.typeface = assets.titleFace
             text.textSize = min(w, h) * 0.13f
             fitText(project.endTitle, w * 0.86f)
-            text.color = Color.argb((ta * 255).roundToInt(), 0xF4, 0xED, 0xE1)
+            text.color = withAlpha(style.endTitleColor, ta)
             canvas.drawText(project.endTitle, w / 2f, h * 0.52f + (1f - ta) * 14f * u, text)
         }
     }
+
+    private fun withAlpha(color: Int, a: Float) =
+        Color.argb((a.coerceIn(0f, 1f) * 255).roundToInt(), Color.red(color), Color.green(color), Color.blue(color))
 
     private fun fitText(s: String, maxW: Float) {
         val width = text.measureText(s)
@@ -672,16 +697,21 @@ class PvRenderer(private val project: PvProject, private val assets: PvAssets, p
         if (c.flash > 0.01f) {
             val f = c.flash
             val lx = fw * (0.85f - 0.4f * f)
+            val white = style.flashWhite
             fill.shader = RadialGradient(
                 lx, fh * 0.3f, max(w, h) * 0.9f,
-                intArrayOf(Color.argb((f * 190).roundToInt(), 255, 244, 225), Color.argb((f * 90).roundToInt(), 255, 200, 140), Color.TRANSPARENT),
+                intArrayOf(
+                    Color.argb((f * 190).roundToInt(), 255, if (white) 255 else 244, if (white) 255 else 225),
+                    Color.argb((f * 90).roundToInt(), 255, if (white) 250 else 200, if (white) 245 else 140),
+                    Color.TRANSPARENT,
+                ),
                 floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
             )
             fill.blendMode = BlendMode.SCREEN
             canvas.drawRect(0f, 0f, fw, fh, fill)
             fill.shader = null
             fill.blendMode = null
-            fill.color = Color.argb((f * 40).roundToInt(), 255, 248, 236)
+            fill.color = Color.argb((f * (if (white) 120 else 40)).roundToInt(), 255, 252, if (white) 250 else 236)
             canvas.drawRect(0f, 0f, fw, fh, fill)
         }
         canvas.drawRect(0f, 0f, fw, fh, warm)

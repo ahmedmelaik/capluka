@@ -76,26 +76,30 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /** Fonts offered for the titles and captions. */
-private val PV_FONTS = listOf("ruqaa" to "رقعة", "amiri" to "أميري", "messiri" to "المسيري", "vibes" to "فايبز", "lemonada" to "ليمونادة")
+private val PV_FONTS = listOf(
+    "ruqaa" to "رقعة", "changa" to "تشانجا", "tajawal" to "تجوال", "amiri" to "أميري",
+    "messiri" to "المسيري", "vibes" to "فايبز", "lemonada" to "ليمونادة", "lalezar" to "لاله زار",
+)
 
 /**
- * The «ألبوم الذكريات» photo video: the picked photos ([initial]) become a video. The user sees it
- * play, reorders or replaces photos, writes the title and a caption for every scene, adds music
- * and saves it.
+ * A photo video template ([startStyle], changeable here): the picked photos ([initial]) become a
+ * video. The user sees it play, reorders or replaces photos, writes the title and a caption for
+ * every scene, adds music and saves it.
  */
 @Composable
-internal fun PhotoVideoScreen(initial: List<Uri>, close: () -> Unit) {
+internal fun PhotoVideoScreen(initial: List<Uri>, startStyle: PvStyle, close: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val dir = remember { File(context.cacheDir, "photovideo").apply { deleteRecursively(); mkdirs() } }
     val photos = remember { mutableStateListOf<PvPhoto>() }
     var importing by remember { mutableIntStateOf(0) }
+    var style by remember { mutableStateOf(startStyle) }
     var ratio by remember { mutableStateOf(PvRatio.Wide) }
     var title by remember { mutableStateOf("ذكرياتنا") }
     var subtitle by remember { mutableStateOf("أجمل اللحظات") }
     var endTitle by remember { mutableStateOf("ذكريات لا تُنسى") }
     val captions = remember { mutableStateListOf<String>() }
-    var font by remember { mutableStateOf("ruqaa") }
+    var font by remember { mutableStateOf("") }
     var music by remember { mutableStateOf<PvMusic?>(null) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
     var replacing by remember { mutableStateOf<Int?>(null) }
@@ -140,6 +144,7 @@ internal fun PhotoVideoScreen(initial: List<Uri>, close: () -> Unit) {
 
     val project = PvProject(
         photos = photos.toList(),
+        style = style,
         ratio = ratio,
         title = title,
         subtitle = subtitle,
@@ -154,7 +159,7 @@ internal fun PhotoVideoScreen(initial: List<Uri>, close: () -> Unit) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 BackArrow(close)
                 Column(Modifier.weight(1f)) {
-                    Text("ألبوم الذكريات", style = DC.Title)
+                    Text(style.name, style = DC.Title, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text("${photos.size} صورة · ${project.scenes.size} مشهد", style = DC.Tiny)
                 }
                 PrimaryButton("حفظ الفيديو", enabled = photos.isNotEmpty() && importing == 0) { exporting = true }
@@ -164,6 +169,21 @@ internal fun PhotoVideoScreen(initial: List<Uri>, close: () -> Unit) {
             PvPreview(project, active = !exporting)
 
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+                Section("القالب")
+                LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(PvStyles.ALL.size) { i ->
+                        val st = PvStyles.ALL[i]
+                        Chip(st.name, style.key == st.key) {
+                            if (style.key != st.key) {
+                                style = st
+                                // captions the user never touched follow the new template's
+                                captions.clear()
+                            }
+                        }
+                    }
+                }
+                Text(style.blurb, style = DC.Tiny, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+
                 Section("المقاس")
                 Row(Modifier.padding(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     PvRatio.entries.forEach { r -> Chip(r.label, ratio == r) { ratio = r } }
@@ -220,7 +240,7 @@ internal fun PhotoVideoScreen(initial: List<Uri>, close: () -> Unit) {
                 PvField("عنوان النهاية", endTitle) { endTitle = it }
                 Text("خط العناوين والتعليقات", style = DC.Small, modifier = Modifier.padding(start = 16.dp, top = 8.dp, bottom = 6.dp))
                 LazyRow(contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(PV_FONTS.size) { i -> Chip(PV_FONTS[i].second, font == PV_FONTS[i].first) { font = PV_FONTS[i].first } }
+                    items(PV_FONTS.size) { i -> Chip(PV_FONTS[i].second, project.fontId == PV_FONTS[i].first) { font = PV_FONTS[i].first } }
                 }
 
                 Section("تعليق كل مشهد")
@@ -238,7 +258,7 @@ internal fun PhotoVideoScreen(initial: List<Uri>, close: () -> Unit) {
                         OutlinedTextField(
                             value = project.caption(k),
                             onValueChange = { v ->
-                                while (captions.size <= k) captions.add(PhotoVideo.defaultCaption(captions.size))
+                                while (captions.size <= k) captions.add(style.caption(captions.size))
                                 captions[k] = v.take(40)
                             },
                             singleLine = true,
@@ -306,7 +326,7 @@ private fun PvPreview(project: PvProject, active: Boolean) {
     val activeNow by androidx.compose.runtime.rememberUpdatedState(active)
 
     // the pictures change only with the photos, the size and the font
-    LaunchedEffect(project.photos, project.ratio, project.font) {
+    LaunchedEffect(project.photos, project.ratio, project.fontId, project.style) {
         assets = if (project.photos.isEmpty()) null
         else withContext(Dispatchers.Default) { PvAssets(context, project, pw, ph, preview = true) }
     }

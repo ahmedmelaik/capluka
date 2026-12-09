@@ -83,11 +83,11 @@ fun DesignerScreen(close: () -> Unit) {
         val store = remember { DesignStore(context) }
         var openId by remember { mutableStateOf<String?>(null) }
         var refresh by remember { mutableIntStateOf(0) }
-        var photoVideo by remember { mutableStateOf<List<android.net.Uri>?>(null) }
+        var photoVideo by remember { mutableStateOf<Pair<List<android.net.Uri>, PvStyle>?>(null) }
         val id = openId
         val pv = photoVideo
         if (pv != null) {
-            PhotoVideoScreen(pv, close = { photoVideo = null })
+            PhotoVideoScreen(pv.first, pv.second, close = { photoVideo = null })
         } else if (id == null) {
             DesignerHome(store, refresh, close = close, open = { openId = it }, openPhotoVideo = { photoVideo = it })
         } else {
@@ -98,7 +98,7 @@ fun DesignerScreen(close: () -> Unit) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DesignerHome(store: DesignStore, refreshKey: Int, close: () -> Unit, open: (String) -> Unit, openPhotoVideo: (List<android.net.Uri>) -> Unit) {
+private fun DesignerHome(store: DesignStore, refreshKey: Int, close: () -> Unit, open: (String) -> Unit, openPhotoVideo: (Pair<List<android.net.Uri>, PvStyle>) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var designs by remember { mutableStateOf<List<DesignSummary>?>(null) }
@@ -202,8 +202,9 @@ private fun DesignerHome(store: DesignStore, refreshKey: Int, close: () -> Unit,
         }
     }
 
+    var albumStyle by remember { mutableStateOf(PvStyles.Memories) }
     val pickAlbum = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia(PhotoVideo.MAX_PHOTOS)) { uris ->
-        if (uris.isNotEmpty()) openPhotoVideo(uris)
+        if (uris.isNotEmpty()) openPhotoVideo(uris to albumStyle)
     }
 
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -327,8 +328,9 @@ private fun DesignerHome(store: DesignStore, refreshKey: Int, close: () -> Unit,
                     item(span = { GridItemSpan(maxLineSpan) }) {
                         Text("قوالب فيديو بصورك", style = DC.Body, modifier = Modifier.padding(top = 10.dp))
                     }
-                    item(span = { GridItemSpan(maxLineSpan) }) {
-                        PhotoVideoCard {
+                    items(PvStyles.ALL, key = { "pv:" + it.key }, span = { GridItemSpan(maxLineSpan) }) { st ->
+                        PhotoVideoCard(st) {
+                            albumStyle = st
                             pickAlbum.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
                         }
                     }
@@ -564,24 +566,27 @@ private fun FolderCard(name: String, sub: String?, isNew: Boolean, onClick: () -
     }
 }
 
-/** The «ألبوم الذكريات» photo video template: pick photos, get a video. */
+/** A photo video template: pick photos, get a video. The little picture hints at its look. */
 @Composable
-private fun PhotoVideoCard(onClick: () -> Unit) {
+private fun PhotoVideoCard(style: PvStyle, onClick: () -> Unit) {
+    val back = Color(style.tableBase)
+    val paper = if (style.border > 0f) Color(style.paper) else Color(0xFF6E6257)
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(DC.Panel).clickable(onClick = onClick).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
-            Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFF2A2521)),
+            Modifier.size(64.dp).clip(RoundedCornerShape(10.dp)).background(back),
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(40.dp, 30.dp).graphicsLayer(rotationZ = -8f).background(Color(0xFFEFE9DD)).padding(3.dp).background(Color(0xFF8A7560)))
-            Box(Modifier.size(40.dp, 30.dp).graphicsLayer(rotationZ = 5f, translationX = 6f, translationY = 6f).background(Color(0xFFEFE9DD)).padding(3.dp).background(Color(0xFFB0906E)))
+            val lean = style.lean
+            Box(Modifier.size(40.dp, 30.dp).graphicsLayer(rotationZ = -8f * lean).background(paper).padding(if (style.border > 0f) 3.dp else 0.dp).background(Color(0xFF8A7560)))
+            Box(Modifier.size(40.dp, 30.dp).graphicsLayer(rotationZ = 5f * lean, translationX = 6f, translationY = 6f).background(paper).padding(if (style.border > 0f) 3.dp else 0.dp).background(Color(0xFFB0906E)))
         }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("ألبوم الذكريات", style = DC.Body)
-            Text("اختر صورك ويصنع منها فيديو بإطارات وتعليقات وانتقالات ضوئية", style = DC.Tiny, maxLines = 2)
+            Text(style.name, style = DC.Body)
+            Text(style.blurb, style = DC.Tiny, maxLines = 2)
         }
         Icon(LucideIcons.Clapperboard, contentDescription = null, tint = DC.Accent, modifier = Modifier.size(24.dp))
     }
