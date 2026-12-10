@@ -469,9 +469,15 @@ impl ColorSignal {
             Range::JPEG => "pc",
             _ => "auto",
         };
+        // In two steps: the picture to sixteen-bit RGB in its own colour,
+        // then that to BT.709. FFmpeg 8.1's swscale tone-maps YCbCr straight
+        // to BT.709 wrongly - an HLG phone clip came out blue, its skin and
+        // a wooden door pink, its walls in bands - and the same conversion
+        // from RGB right; the second step costs what the one did.
         format!(
-            ":in_primaries={primaries}:in_transfer={transfer}:in_color_matrix={matrix}\
-             :in_range={range}:out_primaries=bt709:out_transfer=bt709\
+            ":in_color_matrix={matrix}:in_range={range},format=rgba64le,\
+             scale=in_primaries={primaries}:in_transfer={transfer}\
+             :out_primaries=bt709:out_transfer=bt709\
              :out_color_matrix=bt709:out_range=tv:intent=perceptual"
         )
     }
@@ -1843,7 +1849,13 @@ mod tests {
         };
         assert!(hdr.is_wide() && hdr.is_hdr());
         let spec = video_filter(0, &options, 640, 360, Some(&hdr));
-        assert!(spec.starts_with("scale=640:360:flags=bilinear:in_primaries=bt2020:in_transfer=smpte2084:in_color_matrix=bt2020nc:in_range=tv:out_primaries=bt709"), "{spec}");
+        assert!(
+            spec.starts_with(
+                "scale=640:360:flags=bilinear:in_color_matrix=bt2020nc:in_range=tv,format=rgba64le,\
+                 scale=in_primaries=bt2020:in_transfer=smpte2084:out_primaries=bt709"
+            ),
+            "{spec}"
+        );
         assert!(spec.contains("intent=perceptual,format=rgba"), "{spec}");
         // wide gamut with an SDR curve converts too, and the untagged
         // half of it is left to the frames
@@ -1857,7 +1869,7 @@ mod tests {
         assert!(wide.is_wide() && !wide.is_hdr());
         assert!(
             video_filter(0, &options, 64, 64, Some(&wide))
-                .contains(":in_transfer=auto:in_color_matrix=auto:in_range=auto:")
+                .contains(":in_color_matrix=auto:in_range=auto,format=rgba64le,scale=in_primaries=bt2020:in_transfer=auto:")
         );
     }
 
