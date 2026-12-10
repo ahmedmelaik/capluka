@@ -15,6 +15,7 @@
 
 pub mod audio;
 pub mod decode;
+mod dovi;
 pub mod encode;
 pub mod error;
 mod feed;

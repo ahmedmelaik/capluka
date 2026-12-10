@@ -224,7 +224,15 @@ fn video_stream(stream: &ffmpeg::format::stream::Stream<'_>, path: &Path) -> Res
     };
     let signal = {
         use ffmpeg::color::{Primaries, TransferCharacteristic as Transfer};
+        // Dolby Vision: a profile 5 picture is rebuilt as HDR10 by the
+        // decoder whatever the tags say, and a base layer that is HDR10 or
+        // HLG is one where the container says nothing; see `crate::dovi`.
+        let dovi = crate::dovi::config(stream);
+        let untagged = Transfer::from(transfer) == Transfer::Unspecified;
         match (Transfer::from(transfer), Primaries::from(primaries)) {
+            _ if dovi.is_some_and(|config| config.needs_reshaping()) => Signal::Pq,
+            _ if untagged && dovi.and_then(|config| config.pq()) == Some(true) => Signal::Pq,
+            _ if untagged && dovi.and_then(|config| config.pq()) == Some(false) => Signal::Hlg,
             (Transfer::ARIB_STD_B67, _) => Signal::Hlg,
             (Transfer::SMPTE2084, _) => Signal::Pq,
             (_, Primaries::BT2020) => Signal::SdrWide,

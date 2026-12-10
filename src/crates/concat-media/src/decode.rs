@@ -672,6 +672,9 @@ pub struct Decoder {
     position: Option<Rational>,
     /// What the stream says its colour is.
     color: ColorSignal,
+    /// A Dolby Vision profile 5 stream, whose pictures are rebuilt as HDR10
+    /// from their RPU as they leave the codec; see [`crate::dovi`].
+    reshape: bool,
 }
 
 impl Decoder {
@@ -719,6 +722,11 @@ impl Decoder {
             )
         };
         let software = || Self::open_codec(path, &stream, options, Codec::Software);
+        // Dolby Vision whose picture is no standard colour space is decoded
+        // on the CPU: its RPU comes with each frame from FFmpeg's own HEVC
+        // decoder, and no device hands it back.
+        let dovi = crate::dovi::config(&stream);
+        let reshape = dovi.is_some_and(|config| config.needs_reshaping());
         // A WebM alpha layer is a plane the built-in VP8 and VP9 decoders
         // do not read, and no hwaccel hands it back either: the picture
         // would arrive opaque and cover the lanes below. libvpx reads it,
@@ -727,7 +735,7 @@ impl Decoder {
         // https://github.com/jub0t/Concat/issues/429
         let (decoder, accelerated) = match (
             alpha_decoder(&stream),
-            options.hardware.device_for(codec, format),
+            options.hardware.device_for(codec, format).filter(|_| !reshape),
         ) {
             (Some(name), _) => match Self::open_codec(path, &stream, options, Codec::Named(name)) {
                 Ok((decoder, _)) => (decoder, None),
@@ -824,7 +832,7 @@ impl Decoder {
             )
         };
         let implied = options.color_range.is_none() && tagged == ffmpeg::color::Range::Unspecified;
-        let color = ColorSignal {
+        let mut color = ColorSignal {
             primaries,
             transfer,
             matrix,
@@ -835,6 +843,31 @@ impl Decoder {
             },
             implied,
         };
+        // A rebuilt Dolby Vision picture is HDR10 whatever the container
+        // says; a base layer that is HDR10 or HLG already is taken as one
+        // where the container says nothing.
+        if let Some(config) = dovi {
+            use ffmpeg::color::{Primaries, Range, Space, TransferCharacteristic as Transfer};
+            if reshape {
+                color = ColorSignal {
+                    primaries: Primaries::BT2020,
+                    transfer: Transfer::SMPTE2084,
+                    matrix: Space::BT2020NCL,
+                    range: Range::MPEG,
+                    implied: false,
+                };
+            } else if color.transfer == Transfer::Unspecified
+                && let Some(pq) = config.pq()
+            {
+                color.transfer = if pq { Transfer::SMPTE2084 } else { Transfer::ARIB_STD_B67 };
+                if color.primaries == Primaries::Unspecified {
+                    color.primaries = Primaries::BT2020;
+                }
+                if color.matrix == Space::Unspecified {
+                    color.matrix = Space::BT2020NCL;
+                }
+            }
+        }
 
         let (width, height) = match options.size {
             Some(size) => size,
@@ -876,6 +909,7 @@ impl Decoder {
             produced: 0,
             position: None,
             color,
+            reshape,
         };
         if let Some(start) = options.start
             && !start.is_zero()
@@ -1317,6 +1351,9 @@ impl Decoder {
                 } else {
                     self.color.range
                 });
+            }
+            if self.reshape && !crate::dovi::rebuild(&mut frame) {
+                log::warn!("a Dolby Vision picture in {} came without its RPU", self.path.display());
             }
             self.discard_before = None;
             self.discard_through = None;
