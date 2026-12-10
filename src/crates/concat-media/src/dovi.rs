@@ -20,6 +20,8 @@
 
 use std::sync::OnceLock;
 
+use ffmpeg_the_third as ffmpeg;
+
 /// What a stream's Dolby Vision configuration record says.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct DoviConfig {
