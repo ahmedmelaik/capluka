@@ -473,9 +473,10 @@ impl ColorSignal {
         // then that to BT.709. FFmpeg 8.1's swscale tone-maps YCbCr straight
         // to BT.709 wrongly - an HLG phone clip came out blue, its skin and
         // a wooden door pink, its walls in bands - and the same conversion
-        // from RGB right; the second step costs what the one did.
+        // from RGB right; the second step costs what the one did. Planar
+        // RGB between them: see `native_args` for why not packed.
         format!(
-            ":in_color_matrix={matrix}:in_range={range},format=rgba64le,\
+            ":in_color_matrix={matrix}:in_range={range},format=gbrp16le,\
              scale=in_primaries={primaries}:in_transfer={transfer}\
              :out_primaries=bt709:out_transfer=bt709\
              :out_color_matrix=bt709:out_range=tv:intent=perceptual"
@@ -510,7 +511,11 @@ impl ColorSignal {
             Range::JPEG => "pc",
             _ => "tv",
         };
-        format!(":in_color_matrix={matrix}:in_range={range}")
+        // Through planar RGB: FFmpeg 8.1's swscale turns ten-bit YCbCr into
+        // packed sixteen-bit RGB wrongly when the size stays the same - the
+        // green lost, an HLG phone clip blue and magenta in the monitor
+        // while its smaller filmstrip was right - and into planar RGB right.
+        format!(":in_color_matrix={matrix}:in_range={range},format=gbrp16le")
     }
 }
 
@@ -1851,7 +1856,7 @@ mod tests {
         let spec = video_filter(0, &options, 640, 360, Some(&hdr));
         assert!(
             spec.starts_with(
-                "scale=640:360:flags=bilinear:in_color_matrix=bt2020nc:in_range=tv,format=rgba64le,\
+                "scale=640:360:flags=bilinear:in_color_matrix=bt2020nc:in_range=tv,format=gbrp16le,\
                  scale=in_primaries=bt2020:in_transfer=smpte2084:out_primaries=bt709"
             ),
             "{spec}"
@@ -1869,7 +1874,7 @@ mod tests {
         assert!(wide.is_wide() && !wide.is_hdr());
         assert!(
             video_filter(0, &options, 64, 64, Some(&wide))
-                .contains(":in_color_matrix=auto:in_range=auto,format=rgba64le,scale=in_primaries=bt2020:in_transfer=auto:")
+                .contains(":in_color_matrix=auto:in_range=auto,format=gbrp16le,scale=in_primaries=bt2020:in_transfer=auto:")
         );
     }
 
