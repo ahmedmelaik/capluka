@@ -1,15 +1,41 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- CapCraft's icon: a camera (after Google's Material icons, Apache-2.0), its body hollow. -->
+<!-- Capboda's icon, drawn like BadBoda IPTV's: a violet clapperboard with an orange play
+     and the light bar under it. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M37,37.25 H63 A4,4 0 0,1 67,41.25 V66.75 A4,4 0 0,1 63,70.75 H37 A4,4 0 0,1 33,66.75 V41.25 A4,4 0 0,1 37,37.25 Z M38.5,41.75 H61.5 A1,1 0 0,1 62.5,42.75 V65.25 A1,1 0 0,1 61.5,66.25 H38.5 A1,1 0 0,1 37.5,65.25 V42.75 A1,1 0 0,1 38.5,41.75 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M66.5,50.25 L75,42.25 L75,65.75 L66.5,57.75 Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="57"
+        android:scaleX="1.1"
+        android:scaleY="1.1">
+        <!-- The clapper's arm, raised -->
+        <group
+            android:pivotX="29"
+            android:pivotY="41"
+            android:rotation="-12">
+            <path
+                android:fillColor="#ECECF4"
+                android:pathData="M33,34 H75 A4,4 0 0 1 79,38 V41 H29 V38 A4,4 0 0 1 33,34 Z" />
+            <path
+                android:fillColor="#16122C"
+                android:pathData="M38,34 H44 L40,41 H34 Z M50,34 H56 L52,41 H46 Z M62,34 H68 L64,41 H58 Z" />
+        </group>
+        <!-- Body -->
+        <path
+            android:fillColor="#8B6CFF"
+            android:pathData="M29,43 H79 V66 A7,7 0 0 1 72,73 H36 A7,7 0 0 1 29,66 Z" />
+        <!-- Play -->
+        <path
+            android:fillColor="#FFB547"
+            android:pathData="M48.5,50 L63.5,58 L48.5,66 Z" />
+        <!-- Bar -->
+        <path
+            android:pathData="M45,79 H63"
+            android:strokeWidth="4"
+            android:strokeColor="#ECECF4"
+            android:strokeLineCap="round" />
+    </group>
 </vector>

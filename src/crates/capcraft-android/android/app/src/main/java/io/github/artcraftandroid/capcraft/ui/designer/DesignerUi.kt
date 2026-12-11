@@ -62,24 +62,25 @@ import io.github.artcraftandroid.capcraft.ui.LucideIcons
 
 /** The designer's colours: deep navy with a blue accent. */
 internal object DC {
-    val Bg = Color(0xFF0B1220)
-    val Bar = Color(0xFF0F1829)
-    val Panel = Color(0xFF131D31)
-    val Card = Color(0xFF1B2741)
-    val CardHi = Color(0xFF243352)
-    val Line = Color(0xFF26344F)
-    val Accent = Color(0xFF3B82F6)
-    val AccentSoft = Color(0x333B82F6)
-    val Guide = Color(0xFFFF4FA3)
-    val Text = Color(0xFFFFFFFF)
-    val Text2 = Color(0xFFA9B4CB)
-    val Text3 = Color(0xFF6C7A96)
-    val Danger = Color(0xFFFF5A5F)
+    // BadBoda IPTV's "Afterglow", as the rest of the app
+    val Bg = Color(0xFF0D0A19)
+    val Bar = Color(0xFF120E22)
+    val Panel = Color(0xFF1B1630)
+    val Card = Color(0xFF241D3E)
+    val CardHi = Color(0xFF2E2650)
+    val Line = Color(0xFF332B52)
+    val Accent = Color(0xFF8B6CFF)
+    val AccentSoft = Color(0x338B6CFF)
+    val Guide = Color(0xFFFFB547)
+    val Text = Color(0xFFF2EEFF)
+    val Text2 = Color(0xFFA9A1C8)
+    val Text3 = Color(0xFF6E6690)
+    val Danger = Color(0xFFFF8A9A)
 
-    val Title = TextStyle(color = Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
-    val Body = TextStyle(color = Text, fontSize = 14.sp)
-    val Small = TextStyle(color = Text2, fontSize = 12.sp)
-    val Tiny = TextStyle(color = Text2, fontSize = 10.sp)
+    val Title = TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+    val Body = TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Text, fontSize = 14.sp)
+    val Small = TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Text2, fontSize = 12.sp)
+    val Tiny = TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Text2, fontSize = 10.sp)
 }
 
 /** The swatches every colour row offers. */

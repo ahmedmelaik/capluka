@@ -513,7 +513,7 @@ private fun LinkageGlyph(on: Boolean) {
         drawLine(tint, Offset(x0, y1), Offset(x0 + 3.dp.toPx(), y1), w)
         val text = measurer.measure(
             label,
-            androidx.compose.ui.text.TextStyle(color = tint, fontSize = 7.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
+            androidx.compose.ui.text.TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = tint, fontSize = 7.5.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),
         )
         drawText(text, topLeft = Offset(x1 - text.size.width + 1.dp.toPx(), y1 - text.size.height + 2.dp.toPx()))
     }

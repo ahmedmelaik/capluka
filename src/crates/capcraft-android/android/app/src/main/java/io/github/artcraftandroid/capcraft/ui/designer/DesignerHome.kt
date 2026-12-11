@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.core.content.FileProvider
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
+import io.github.artcraftandroid.capcraft.ui.afterglow
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -243,7 +244,7 @@ private fun DesignerHome(store: DesignStore, refreshKey: Int, close: () -> Unit,
         }
     }
 
-    Box(Modifier.fillMaxSize().background(DC.Bg)) {
+    Box(Modifier.fillMaxSize().afterglow()) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
             Row(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 BackArrow { if (folder != null) folder = null else close() }
@@ -260,7 +261,7 @@ private fun DesignerHome(store: DesignStore, refreshKey: Int, close: () -> Unit,
                     )
                     TopIcon(LucideIcons.X, "إغلاق البحث") { query = null }
                 } else {
-                    Text(folder?.name ?: "تصاميمي", style = DC.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    Text(folder?.name ?: "Template", style = DC.Title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                     TopIcon(LucideIcons.Search, "بحث") { query = "" }
                     TopIcon(LucideIcons.FolderOpen, "استيراد ملف تصميم") { importFile.launch(arrayOf("*/*")) }
                 }

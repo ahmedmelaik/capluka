@@ -43,10 +43,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
-            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.BLACK),
+            statusBarStyle = SystemBarStyle.dark(0xFF0D0A19.toInt()),
+            navigationBarStyle = SystemBarStyle.dark(0xFF0D0A19.toInt()),
         )
         super.onCreate(savedInstanceState)
+        io.github.artcraftandroid.capcraft.ui.AppFont.init(this)
         shared.value = sharedUris(intent)
         val app = application as CapCraftApplication
         setContent {

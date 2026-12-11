@@ -86,6 +86,7 @@ import io.github.artcraftandroid.capcraft.ui.Glyph
 import io.github.artcraftandroid.capcraft.ui.LucideIcons
 import io.github.artcraftandroid.capcraft.ui.MaterialIcons
 import io.github.artcraftandroid.capcraft.ui.Palette
+import io.github.artcraftandroid.capcraft.ui.afterglow
 import io.github.artcraftandroid.capcraft.ui.Type
 import io.github.artcraftandroid.capcraft.ui.common.Toast
 import java.text.SimpleDateFormat
@@ -124,41 +125,42 @@ private class HomeColors(
     val Round: Color,
 )
 
+/** BadBoda IPTV's light theme: a soft lavender-white page, violet ink. */
 private val LightHome = HomeColors(
     dark = false,
-    Background = Color.White,
-    Ink = Color(0xFF161823),
+    Background = Color(0xFFECEEF6),
+    Ink = Color(0xFF2B1F6B),
     OnInk = Color.White,
-    Muted = Color(0xFF8A8B91),
-    Hairline = Color(0xFFECECEE),
-    Tile = Color(0xFFF1F1F3),
-    Card = Color(0xC7FFFFFF),
-    Sheet = Color.White,
-    Field = Color(0xFFF1F2F4),
-    Grabber = Color(0xFFDADADD),
-    Ring = Color(0xFFC4C4C8),
-    More = Color(0xFFC6D1DB),
-    Wash = listOf(Color(0xFFA6D3F2), Color(0xFFDDE3E8)),
-    Round = Color(0xFFEFF2F5),
+    Muted = Color(0xFF777B95),
+    Hairline = Color(0xFFE0E2EE),
+    Tile = Color(0xFFF6F7FC),
+    Card = Color(0xD9F6F7FC),
+    Sheet = Color(0xFFF1F2F9),
+    Field = Color(0xFFE3E5F0),
+    Grabber = Color(0xFFD3D6E6),
+    Ring = Color(0xFFB4A7FF),
+    More = Color(0xFFE4DEFF),
+    Wash = listOf(Color(0xFFDCD4FF), Color(0xFFECEEF6)),
+    Round = Color(0xFFE4DEFF),
 )
 
-/** The same pages in the editor's blacks and greys. */
+/** BadBoda IPTV's "Afterglow": the violet night, glass tiles with a faint light edge. */
 private val DarkHome = HomeColors(
     dark = true,
     Background = Palette.Black,
     Ink = Palette.Text,
-    OnInk = Palette.Black,
-    Muted = Color(0xFF9A9BA1),
-    Hairline = Palette.Divider,
-    Tile = Palette.Card,
-    Card = Color(0xC71A1A1A),
+    OnInk = Color(0xFF1B1340),
+    Muted = Color(0xFFA9A1C8),
+    Hairline = Color(0x1FFFFFFF),
+    Tile = Color(0x1AFFFFFF),
+    Card = Color(0xB31B1630),
     Sheet = Palette.Panel,
-    Field = Palette.CardPressed,
-    Grabber = Palette.DockBack,
-    Ring = Color(0xFF5C5C60),
-    More = Palette.CardPressed,
-    Wash = listOf(Color(0xFF15293A), Color(0xFF0B0B0D)),
-    Round = Color(0xFF262A30),
+    Field = Color(0xFF2A2347),
+    Grabber = Color(0xFF3A3160),
+    Ring = Color(0xFF6E6690),
+    More = Color(0xFF2A2347),
+    Wash = listOf(Color(0xFF3A2C78), Color(0xFF0D0A19)),
+    Round = Color(0xFF2A2347),
 )
 
 private val Home: HomeColors
@@ -167,7 +169,7 @@ private val Home: HomeColors
 @Composable
 @ReadOnlyComposable
 private fun ink(size: Float, weight: FontWeight = FontWeight.Normal, color: Color = Home.Ink) =
-    TextStyle(color = color, fontSize = size.sp, fontWeight = weight)
+    TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = color, fontSize = size.sp, fontWeight = weight)
 
 /** A new project's title: the date and a count for the day, as phone editors name new drafts ("1016-02"). */
 private fun newProjectName(existing: List<ProjectSummary>): String {
@@ -184,7 +186,7 @@ private class Shortcut(val id: String, val label: String, val icon: ImageVector,
  * record hands over to the phone's camera; Audio tools opens a list of its own.
  */
 private val SHORTCUTS = listOf(
-    Shortcut("designer", "تصميم", LucideIcons.LayoutTemplate, videoOnly = false),
+    Shortcut("designer", "Template", LucideIcons.LayoutTemplate, videoOnly = false),
     Shortcut("autocut", "AutoCut", LucideIcons.Clapperboard, videoOnly = false),
     Shortcut("retouch", "Retouch", LucideIcons.Smile, videoOnly = false),
     Shortcut("phototools", "Photo tools", LucideIcons.Image, videoOnly = false),
@@ -348,7 +350,7 @@ fun HomeScreen(
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Home.Background)) {
+    Box(Modifier.fillMaxSize().afterglow(Home.dark)) {
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 when (tab) {
@@ -1045,7 +1047,7 @@ private fun MeTab(onLicences: () -> Unit, onAbout: () -> Unit, onCleared: (Strin
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
             SettingRow("Clear cache", cache?.let(::size) ?: "") { clearing = true }
             SettingRow("Licences", null, onLicences)
-            SettingRow("About CapCraft", null, onAbout)
+            SettingRow("About Capboda", null, onAbout)
             SettingRow("Version", version, null)
         }
     }
@@ -1085,7 +1087,7 @@ private fun SettingRow(label: String, value: String?, onClick: (() -> Unit)?) {
 @Composable
 private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     androidx.activity.compose.BackHandler(onBack = onBack)
-    Column(Modifier.fillMaxSize().background(Home.Background).statusBarsPadding().navigationBarsPadding()) {
+    Column(Modifier.fillMaxSize().afterglow(Home.dark).statusBarsPadding().navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(50.dp), contentAlignment = Alignment.Center) {
             Text(title, style = ink(17f, FontWeight.SemiBold))
             Box(Modifier.align(Alignment.CenterStart).padding(start = 4.dp).size(44.dp).clickable(onClick = onBack), contentAlignment = Alignment.Center) {
@@ -1104,10 +1106,10 @@ private const val SOURCE_URL = "https://github.com/artcraft-android/capcraft-and
 private fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     val version = remember { appVersion(context) }
-    Page("About CapCraft", onBack) {
+    Page("About Capboda", onBack) {
         Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
-            Text("CapCraft", style = ink(26f, FontWeight.Bold))
+            Text("Capboda", style = ink(26f, FontWeight.Bold))
             Spacer(Modifier.height(6.dp))
             Text("Version $version", style = ink(13f, color = Home.Muted))
             Spacer(Modifier.height(28.dp))

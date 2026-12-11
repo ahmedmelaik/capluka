@@ -555,8 +555,8 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
             drawRect(Palette.Timeline)
             drawRuler(layout, measurer)
             // the time, at the left of the ruler band
-            val now = measurer.measure(clock(vm.playhead), TextStyle(color = Palette.Text, fontSize = 12.sp))
-            val total = measurer.measure(" / " + clock(vm.timeline?.durationUs ?: 0), TextStyle(color = Palette.TextSecondary, fontSize = 12.sp))
+            val now = measurer.measure(clock(vm.playhead), TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Palette.Text, fontSize = 12.sp))
+            val total = measurer.measure(" / " + clock(vm.timeline?.durationUs ?: 0), TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Palette.TextSecondary, fontSize = 12.sp))
             val ty = (layout.rulerH - now.size.height) / 2f + 2 * dp
             drawRect(Palette.Timeline, Offset.Zero, Size(16 * dp + now.size.width + total.size.width + 8 * dp, layout.rulerH + 4 * dp))
             drawText(now, topLeft = Offset(16 * dp, ty))
@@ -649,7 +649,7 @@ fun Timeline(vm: EditorViewModel, modifier: Modifier) {
                     translate(r.left + 7 * dp, r.top + (r.height - s) / 2) {
                         with(hintPlus) { draw(Size(s, s), colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.TextSecondary)) }
                     }
-                    val label = measurer.measure(text, TextStyle(color = Palette.TextSecondary, fontSize = 12.sp))
+                    val label = measurer.measure(text, TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Palette.TextSecondary, fontSize = 12.sp))
                     drawText(label, topLeft = Offset(r.left + 7 * dp + s + 5 * dp, r.top + (r.height - label.size.height) / 2))
                     val tile = layout.hintTile(r)
                     if (tile.right > 0) {
@@ -796,7 +796,7 @@ private fun DrawScope.drawRuler(layout: Layout, measurer: androidx.compose.ui.te
     val stepUs = (step * 1_000_000).toLong().coerceAtLeast(1)
     val first = floor(layout.time(-50f).toDouble() / stepUs).toLong().coerceAtLeast(0)
     val last = ceil(layout.time(layout.width + 50f).toDouble() / stepUs).toLong()
-    val style = TextStyle(color = Palette.TextSecondary, fontSize = 11.sp)
+    val style = TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Palette.TextSecondary, fontSize = 11.sp)
     for (i in first..last) {
         val t = i * stepUs
         val x = layout.x(t)
@@ -839,7 +839,7 @@ private fun DrawScope.drawLeadingTiles(
         }
         val label = measurer.measure(
             if (muted) "Unmute\nclip" else "Mute\nclip",
-            TextStyle(color = Palette.DockText, fontSize = 11.sp, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+            TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Palette.DockText, fontSize = 11.sp, lineHeight = 13.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center),
             constraints = androidx.compose.ui.unit.Constraints(maxWidth = mute.width.roundToInt().coerceAtLeast(1)),
         )
         drawText(label, topLeft = Offset(mute.left + (mute.width - label.size.width) / 2, mute.top + 28 * dp))
@@ -859,7 +859,7 @@ private fun DrawScope.drawLeadingTiles(
         }
         val label = measurer.measure(
             "Cover",
-            TextStyle(color = Color.White, fontSize = 11.sp, shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), blurRadius = 4f)),
+            TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Color.White, fontSize = 11.sp, shadow = androidx.compose.ui.graphics.Shadow(Color(0x99000000), blurRadius = 4f)),
         )
         drawText(label, topLeft = Offset(cover.left + (cover.width - label.size.width) / 2, cover.top + 29 * dp))
     }
@@ -977,7 +977,7 @@ private fun DrawScope.drawClip(
         }
     }
     if (clip.speed != 1.0 && (clip.kind == "video" || clip.kind == "audio")) {
-        val chip = measurer.measure("%.1fx".format(clip.speed), TextStyle(color = Color.White, fontSize = 9.sp))
+        val chip = measurer.measure("%.1fx".format(clip.speed), TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Color.White, fontSize = 9.sp))
         drawRoundRect(Color(0x99000000), Offset(inner.left + 3 * dp, inner.bottom - chip.size.height - 4 * dp), Size(chip.size.width + 6f * dp, chip.size.height + 2f * dp), CornerRadius(3 * dp))
         drawText(chip, topLeft = Offset(inner.left + 6 * dp, inner.bottom - chip.size.height - 3 * dp))
     }
@@ -995,7 +995,7 @@ private fun DrawScope.drawClip(
         drawLine(Color.Black, Offset(r.right + h / 2, r.top + r.height * 0.32f), Offset(r.right + h / 2, r.bottom - r.height * 0.32f), 2 * dp)
         // a main-track clip shows its length; the thinner rows keep their label clear
         if (kind == RowKind.MAIN) {
-            val label = measurer.measure(seconds1(clip.durationUs), TextStyle(color = Color.White, fontSize = 9.sp))
+            val label = measurer.measure(seconds1(clip.durationUs), TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Color.White, fontSize = 9.sp))
             drawRoundRect(Color(0xAA000000), Offset(r.left + 4 * dp, r.top + 3 * dp), Size(label.size.width + 8f * dp, label.size.height + 2f * dp), CornerRadius(3 * dp))
             drawText(label, topLeft = Offset(r.left + 8 * dp, r.top + 4 * dp))
         }
@@ -1024,7 +1024,7 @@ private fun DrawScope.drawChip(
     if (room <= 10 * dp) return r.right
     val m = measurer.measure(
         text,
-        TextStyle(color = ink, fontSize = 11.sp),
+        TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = ink, fontSize = 11.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         constraints = androidx.compose.ui.unit.Constraints(maxWidth = room),
@@ -1054,7 +1054,7 @@ private fun DrawScope.drawLabel(
     if (room <= 8) return
     val m = measurer.measure(
         text,
-        TextStyle(color = Color.White, fontSize = 11.sp),
+        TextStyle(fontFamily = io.github.artcraftandroid.capcraft.ui.AppFont.family, color = Color.White, fontSize = 11.sp),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
         constraints = androidx.compose.ui.unit.Constraints(maxWidth = room),
